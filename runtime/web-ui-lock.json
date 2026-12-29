@@ -1,0 +1,11 @@
+{
+  "source_repository": "https://github.com/anomalyco/opencode",
+  "source_ref": "fedc6f208aa2bd54c1019227214568083f6380ad",
+  "opencode_version": "2.2.7",
+  "opencode_commit": "fedc6f208aa2bd54c1019227214568083f6380ad",
+  "bun_version": "1.4.4",
+  "channel": "prod",
+  "android_host": true,
+  "ui_source_path": "packages/app",
+  "manifest": "app/src/main/assets/web-ui/manifest.json"
+}
