@@ -46,7 +46,7 @@ def prepare(cache):
     bootstrap = fetch(lock['bootstrap'], cache / 'bootstrap-aarch64.zip')
     package = fetch(lock['runtime'], cache / 'opencode.deb')
     binary = cache / 'opencode'
-    if not binary.exists() or sha256(binary) != lock['runtime']['binary_sha256']:
+    if not binary.exists() or ('binary_sha256' in lock['runtime'] and sha256(binary) != lock['runtime']['binary_sha256']):
         proc = subprocess.Popen(['dpkg-deb', '--fsys-tarfile', str(package)], stdout=subprocess.PIPE)
         found = False
         with tarfile.open(fileobj=proc.stdout, mode='r|') as archive:
@@ -59,14 +59,14 @@ def prepare(cache):
         proc.stdout.close()
         if proc.wait() != 0 or not found:
             raise RuntimeError('Could not extract the Android OpenCode binary')
-        if sha256(binary) != lock['runtime']['binary_sha256']:
+        if 'binary_sha256' in lock['runtime'] and sha256(binary) != lock['runtime']['binary_sha256']:
             raise RuntimeError('Extracted binary checksum mismatch')
     payload = ROOT / 'app/src/main/assets/engine'
     payload.mkdir(parents=True, exist_ok=True)
     with (payload / 'opencode.payload').open('wb') as raw, gzip.GzipFile(fileobj=raw, mode='wb', mtime=0, compresslevel=6) as out, binary.open('rb') as source:
         while block := source.read(1024 * 1024): out.write(block)
     (payload / 'opencode.gz').unlink(missing_ok=True)
-    (payload / 'manifest.json').write_text(json.dumps({'version': lock['opencode']['version'], 'commit': lock['opencode']['commit'], 'sha256': lock['runtime']['binary_sha256'], 'size': binary.stat().st_size}, indent=2) + '\n')
+    (payload / 'manifest.json').write_text(json.dumps({'version': lock['opencode']['version'], 'commit': lock['opencode']['commit'], 'sha256': sha256(binary), 'size': binary.stat().st_size}, indent=2) + '\n')
     destination = ROOT / 'app/src/main/cpp/bootstrap-aarch64.zip'
     additions = {
         'bin/opencode-android-session': ROOT / 'runtime/opencode-android-session',
