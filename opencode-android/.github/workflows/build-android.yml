@@ -2,7 +2,7 @@ name: Build OpenCode Voice Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, 'build/opencode-upgraded-0.1']
     paths:
       - 'opencode-android/**'
       - '.github/workflows/build-android.yml'
@@ -26,6 +26,25 @@ jobs:
         run: |
           yes | sdkmanager --licenses >/dev/null || true
           sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;29.0.14206865'
+      - name: Checkout matching OpenCode UI source
+        uses: actions/checkout@v4
+        with:
+          repository: anomalyco/opencode
+          ref: fedc6f208aa2bd54c1019227214568083f6380ad
+          path: opencode-source
+      - name: Install Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.4'
+      - name: Build matching OpenCode 2.2.7 Web UI
+        working-directory: opencode-source
+        run: |
+          bun install --frozen-lockfile
+          bun run --filter @opencode/app build
+      - name: Bundle and verify matching Web UI
+        run: |
+          python3 scripts/prepare_web_ui.py ../opencode-source/packages/app/dist
+          python3 scripts/verify_web_ui.py
       - name: Install native dependencies
         run: |
           sudo apt-get update
@@ -34,13 +53,25 @@ jobs:
         run: |
           chmod +x gradlew scripts/build.sh
           bash scripts/build.sh
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/*.apk dist/opencode-upgraded-0.1.apk
+          cd ..
+          zip -qr opencode-upgraded-0.1-source.zip opencode-android
       - name: List generated APKs
         if: always()
         run: find app/build/outputs/apk -name '*.apk' -type f -print || true
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: OpenCode-Voice-Android-APK
-          path: opencode-android/app/build/outputs/apk/debug/*.apk
+          name: opencode-upgraded-0.1
+          path: opencode-android/dist/opencode-upgraded-0.1.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload complete Android source
+        uses: actions/upload-artifact@v4
+        with:
+          name: opencode-upgraded-0.1-source
+          path: opencode-upgraded-0.1-source.zip
           if-no-files-found: error
           retention-days: 14
